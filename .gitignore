@@ -1,0 +1,39 @@
+# 録音・文字起こし・議事録（個人データ。絶対にコミットしない）
+/data/
+*.wav
+*.mp3
+*.m4a
+*.mp4
+!samples/*.wav
+
+# モデルファイル（巨大。利用者が各自取得する）
+*.gguf
+*.bin
+/models/
+
+# ビルド成果物
+/dist/
+/build/
+/target/
+*.exe
+
+# 依存
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ログ
+*.log
+/logs/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# エディタ
+.vscode/
+.idea/
+*.swp
