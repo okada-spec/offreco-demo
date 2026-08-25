@@ -45,7 +45,7 @@ internal static class PipelineCommand
         Console.Write("[1/3] 音声整形 … ");
         var sw = Stopwatch.StartNew();
         var prepared = await new AudioConverter(tools).PrepareAsync(audioPath, store.PreparedPath(meeting));
-        var audioSeconds = WavDurationSeconds(prepared);
+        var audioSeconds = WavFile.DurationSeconds(prepared);
         Console.WriteLine($"完了 ({sw.Elapsed.TotalSeconds:F1}秒) / 音声長 {TimeSpan.FromSeconds(audioSeconds):mm\\:ss}");
 
         // --- 2段目: 文字起こし
@@ -108,23 +108,6 @@ internal static class PipelineCommand
         return 0;
     }
 
-    /// <summary>16bit PCM wav の長さ。ヘッダの data サイズから求める。</summary>
-    private static double WavDurationSeconds(string path)
-    {
-        try
-        {
-            using var fs = File.OpenRead(path);
-            using var br = new BinaryReader(fs);
-            fs.Position = 24; int sampleRate = br.ReadInt32();
-            fs.Position = 34; int bits = br.ReadInt16();
-            fs.Position = 22; int channels = br.ReadInt16();
-            long dataBytes = fs.Length - 44;
-            int bytesPerSecond = sampleRate * channels * (bits / 8);
-            return bytesPerSecond > 0 ? (double)dataBytes / bytesPerSecond : 0;
-        }
-        catch (IOException) { return 0; }
-    }
-
     /// <summary>
     /// 保存済みの文字起こしから議事録だけを作り直す。
     ///
@@ -173,5 +156,44 @@ internal static class PipelineCommand
         Console.WriteLine(new string('-', 60));
         Console.WriteLine(md);
         return 0;
+    }
+
+    /// <summary>
+    /// 保存済みの議事録を、指定形式で書き出す（docs/03 の F-19）。
+    /// WPF 側の書き出し画面と同じ実装（Offreco.Core.Export）を使う。
+    /// </summary>
+    public static Task<int> ExportAsync(string meetingId, string format, string outPath)
+    {
+        var store = new MeetingStore();
+        var meeting = store.Find(meetingId);
+        if (meeting is null) { Console.Error.WriteLine($"会議が見つからない: {meetingId}"); return Task.FromResult(1); }
+
+        var items = store.LoadMinutes(meeting);
+        if (items.Count == 0) { Console.Error.WriteLine("議事録が保存されていない。"); return Task.FromResult(1); }
+
+        var duration = TimeSpan.FromSeconds(meeting.DurationSeconds);
+        outPath = Path.GetFullPath(outPath);
+
+        switch (format.ToLowerInvariant())
+        {
+            case "md":
+            case "markdown":
+                File.WriteAllText(outPath, MarkdownExporter.Build(meeting, items, duration));
+                break;
+            case "txt":
+            case "text":
+                File.WriteAllText(outPath, PlainTextExporter.Build(meeting, items, duration));
+                break;
+            case "docx":
+            case "word":
+                DocxExporter.Save(outPath, meeting, items, duration);
+                break;
+            default:
+                Console.Error.WriteLine($"未対応の形式: {format}（md / txt / docx のいずれかを指定すること）");
+                return Task.FromResult(1);
+        }
+
+        Console.WriteLine($"書き出した: {outPath}");
+        return Task.FromResult(0);
     }
 }

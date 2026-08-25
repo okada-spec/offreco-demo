@@ -1,0 +1,42 @@
+<UserControl x:Class="Offreco.App.Views.ProcessingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <TextBlock Text="処理中" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
+        <TextBlock Text="離席して構いません。ウィンドウを閉じずにお待ちください。"
+                   Foreground="#555" Margin="0,0,0,16" TextWrapping="Wrap"/>
+
+        <!-- 段ごとに独立して進捗を提示する。単一のバーにしない（docs/04 の4.2） -->
+        <Border Background="#fafafa" BorderBrush="#ddd" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock x:Name="Stage1Label" Text="① 音声整形" FontWeight="Bold" Margin="0,0,0,4"/>
+                <ProgressBar x:Name="Stage1Bar" Height="14" IsIndeterminate="True" Margin="0,0,0,4"/>
+                <TextBlock x:Name="Stage1Text" FontSize="11" Foreground="#555"/>
+            </StackPanel>
+        </Border>
+
+        <Border Background="#fafafa" BorderBrush="#ddd" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock x:Name="Stage2Label" Text="② 文字起こし" FontWeight="Bold" Margin="0,0,0,4"/>
+                <ProgressBar x:Name="Stage2Bar" Height="14" Margin="0,0,0,4"/>
+                <TextBlock x:Name="Stage2Text" FontSize="11" Foreground="#555"/>
+            </StackPanel>
+        </Border>
+
+        <Border Background="#fafafa" BorderBrush="#ddd" BorderThickness="1" CornerRadius="4" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock x:Name="Stage3Label" Text="③ 議事録生成" FontWeight="Bold" Margin="0,0,0,4"/>
+                <ProgressBar x:Name="Stage3Bar" Height="14" Margin="0,0,0,4"/>
+                <TextBlock x:Name="Stage3Text" FontSize="11" Foreground="#555"/>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="ErrorBox" Background="#fff0f0" BorderBrush="#e0a0a0" BorderThickness="1"
+                CornerRadius="4" Padding="16" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="ErrorText" Foreground="#a00000" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Button Content="戻る" Padding="12,6" HorizontalAlignment="Left" Click="BackButton_Click"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

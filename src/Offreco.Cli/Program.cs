@@ -18,6 +18,7 @@ try
         case "run":     return args.Length < 2 ? Usage() : await PipelineCommand.RunAsync(args[1], args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
         case "list":    return Meetings();
         case "redo":    return args.Length < 2 ? Usage() : await PipelineCommand.RedoAsync(args[1], args.Length > 2 ? args[2] : null);
+        case "export":  return args.Length < 4 ? Usage() : await PipelineCommand.ExportAsync(args[1], args[2], args[3]);
         default:        PrintUsage(); return 1;
     }
 }
@@ -41,6 +42,7 @@ static void PrintUsage()
           run <音声> [会議名] [モデル]     取り込みから議事録の書き出しまで通す
           list                          会議を一覧する
           redo <会議ID> [モデル]          文字起こしを再利用し、議事録だけ作り直す
+          export <会議ID> <md|txt|docx> <出力先>  保存済みの議事録を書き出す
         """);
 }
 

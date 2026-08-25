@@ -10,6 +10,22 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <AssemblyName>Offreco</AssemblyName>
+
+    <!-- 自己完結・単一ファイル発行（docs/04 の2.2.2・9.1）。
+         3つのオプションをすべて指定すること。PublishSingleFile だけでは
+         7ファイル・179.3 MB になり、単一ファイル配布の前提が崩れる（実測）。 -->
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- プロンプトはコードに埋め込まず、外部ファイルとして配る（docs/04 の5.8） -->
+    <Content Include="..\..\prompts\**\*" Link="prompts\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

@@ -45,8 +45,19 @@ public static class ProcessRunner
 {
     public sealed record Result(int ExitCode, string StdOut, string StdErr);
 
+    /// <summary>
+    /// 外部プロセスが応答しなくなった場合に投げる。
+    ///
+    /// **実機検証で発生した。** whisper.cpp に無音に近い極端に短い音声を与えたところ、
+    /// 全8コアを使い切ったまま数分間戻らなかった（クラッシュではなく、CPU を消費し続ける形）。
+    /// 60分・600秒の実音声では一度も起きていない。**タイムアウトが無いと、これが
+    /// 無期限のハングになる。**
+    /// </summary>
+    public sealed class ProcessTimeoutException(string exe, TimeSpan timeout)
+        : Exception($"{Path.GetFileName(exe)} が {timeout.TotalSeconds:F0}秒以内に終了しなかった。強制終了した。");
+
     public static async Task<Result> RunAsync(
-        string exe, IEnumerable<string> args, CancellationToken ct = default)
+        string exe, IEnumerable<string> args, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -63,8 +74,32 @@ public static class ProcessRunner
 
         var stdout = p.StandardOutput.ReadToEndAsync(ct);
         var stderr = p.StandardError.ReadToEndAsync(ct);
-        await p.WaitForExitAsync(ct);
+
+        if (timeout is { } t)
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(t);
+            try
+            {
+                await p.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // タイムアウト。呼び出し側のキャンセルではない。
+                TryKill(p);
+                throw new ProcessTimeoutException(exe, t);
+            }
+        }
+        else
+        {
+            await p.WaitForExitAsync(ct);
+        }
 
         return new Result(p.ExitCode, await stdout, await stderr);
+    }
+
+    private static void TryKill(Process p)
+    {
+        try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
     }
 }

@@ -61,6 +61,39 @@ public sealed class OllamaClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// モデルの取得（docs/03 の F-24）。進捗を提示しながら取得できること。
+    /// Ollama の `/api/pull` は改行区切りの JSON を逐次返す。
+    /// </summary>
+    public async Task PullModelAsync(string model, IProgress<PullProgress>? progress, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/pull")
+        {
+            Content = JsonContent.Create(new { model, stream = true })
+        };
+        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        res.EnsureSuccessStatusCode();
+
+        await using var stream = await res.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+
+        string? line;
+        while ((line = await reader.ReadLineAsync(ct)) is not null)
+        {
+            if (line.Length == 0) continue;
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+
+            var status = root.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "";
+            var error = root.TryGetProperty("error", out var er) ? er.GetString() : null;
+            if (error is not null) throw new InvalidOperationException($"モデルの取得に失敗した: {error}");
+
+            long total = root.TryGetProperty("total", out var t) ? t.GetInt64() : 0;
+            long completed = root.TryGetProperty("completed", out var c) ? c.GetInt64() : 0;
+            progress?.Report(new PullProgress(status, completed, total));
+        }
+    }
+
     public async Task<GenerateResult> GenerateAsync(GenerateRequest request, CancellationToken ct = default)
     {
         using var res = await _http.PostAsJsonAsync("/api/generate", request, JsonOpts, ct);
@@ -77,6 +110,11 @@ public sealed class OllamaClient : IDisposable
     };
 
     public void Dispose() => _http.Dispose();
+}
+
+public sealed record PullProgress(string Status, long Completed, long Total)
+{
+    public double Ratio => Total > 0 ? (double)Completed / Total : 0;
 }
 
 public sealed record GenerateRequest

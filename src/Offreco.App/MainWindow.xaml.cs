@@ -1,23 +1,82 @@
-﻿using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using Offreco.App.Services;
+using Offreco.App.Views;
 
 namespace Offreco.App;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IShell
 {
+    private readonly Stack<(UserControl View, string Title)> _history = new();
+
+    public bool IsBusy { get; set; }
+
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
+        RefreshFooter();
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        // 起動時の検証（docs/04 の10.3）：OS・アーキテクチャは対象前提のため、ここではメモリのみ見る。
+        var mem = Core.Diagnostics.SystemRequirements.CheckMemory();
+        var tools = AppServices.TryResolveTools();
+        var (reachable, models, _) = await AppServices.Ollama.PingAsync();
+
+        bool ready = mem.Ok && tools is not null && reachable && models.Contains(AppServices.ModelName);
+
+        if (ready) Navigate(new MeetingListView(this), "会議一覧", resetHistory: true);
+        else Navigate(new SetupView(this), "セットアップ", resetHistory: true);
+    }
+
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!IsBusy) return;
+
+        // **録音の欠落は回復不能である**（docs/02 の6.4）。閉じる前に必ず確認する。
+        var result = MessageBox.Show(
+            "録音または処理が実行中です。今閉じると失われる可能性があります。本当に終了しますか？",
+            "オフレコ", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (result == MessageBoxResult.No) e.Cancel = true;
+    }
+
+    public void Navigate(UserControl view, string title) => Navigate(view, title, resetHistory: false);
+
+    private void Navigate(UserControl view, string title, bool resetHistory)
+    {
+        if (resetHistory) _history.Clear();
+        else if (ContentHost.Content is UserControl current) _history.Push((current, TitleText.Text));
+
+        ContentHost.Content = view;
+        TitleText.Text = title;
+        BackButton.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshFooter();
+    }
+
+    public void GoBack()
+    {
+        if (_history.Count == 0) return;
+        var (view, title) = _history.Pop();
+        ContentHost.Content = view;
+        TitleText.Text = title;
+        BackButton.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshFooter();
+    }
+
+    private void BackButton_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    /// <summary>
+    /// 全画面共通の提示（docs/03 の3.2、T-36）。
+    /// 保存先パス（D-1）・無保証および AI 下書きである旨（F-26）・使用量の増加（D-10）。
+    /// </summary>
+    public void RefreshFooter()
+    {
+        var sizeGb = AppServices.Store.TotalSizeBytes() / 1024.0 / 1024.0 / 1024.0;
+        FooterText.Text =
+            $"保存先: {AppServices.Store.Root}　|　会議データ: {sizeGb:F2} GB（自動削除しません。増え続けます）\n" +
+            "無保証で配布しています。議事録は AI による下書きです。内容は必ず人が確認してください。";
     }
 }

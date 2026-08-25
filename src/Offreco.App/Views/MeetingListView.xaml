@@ -1,0 +1,51 @@
+﻿<UserControl x:Class="Offreco.App.Views.MeetingListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
+            <TextBlock Text="会議一覧" FontSize="22" FontWeight="Bold" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+            <Button x:Name="NewMeetingButton" Content="＋ 新しい会議" Padding="14,6"
+                    DockPanel.Dock="Right" Click="NewMeetingButton_Click"/>
+        </DockPanel>
+
+        <TextBlock x:Name="EmptyText" Grid.Row="1" VerticalAlignment="Top" Foreground="#666"
+                   FontSize="14" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="MeetingsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#fafafa" BorderBrush="#ddd" BorderThickness="1"
+                                CornerRadius="4" Padding="12" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold"/>
+                                    <TextBlock Margin="0,4,0,0" Foreground="#666" FontSize="12">
+                                        <Run Text="{Binding StartedAtDisplay, Mode=OneWay}"/>
+                                        <Run Text="  ・  "/>
+                                        <Run Text="{Binding StateDisplay, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button Content="開く" Padding="12,4" Margin="0,0,6,0"
+                                            Tag="{Binding}" Click="Open_Click"/>
+                                    <Button Content="削除" Padding="12,4"
+                                            Tag="{Binding}" Click="Delete_Click"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
