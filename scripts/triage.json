@@ -1,0 +1,96 @@
+{
+  "schema": "offreco-triage/1",
+  "source": {
+    "document": "docs/02_運用要件定義書.md",
+    "sections": ["9.1", "9.2"]
+  },
+  "note": "上から順に確認する。上位が失敗している場合、下位を調べても意味がない。",
+  "procedures": [
+    {
+      "id": "processing",
+      "title": "処理が動かない場合の切り分け",
+      "source": "docs/02_運用要件定義書.md 9.1",
+      "steps": [
+        {
+          "order": 1,
+          "item": "動作要件を満たすか",
+          "how": "OS・メモリ・空きディスク容量",
+          "on_failure": "対象外環境。ここで止まる場合は解決手段がない",
+          "script": "scripts/Measure-Offreco.ps1 -EnvironmentOnly",
+          "result_path": "triage.steps[0].passed",
+          "requirement": "docs/02_運用要件定義書.md 3.1（メモリ16GB以上／導入時15GB・処理実行時2GB）"
+        },
+        {
+          "order": 2,
+          "item": "Ollama が起動しているか",
+          "how": "HTTP 127.0.0.1:11434 への疎通（環境変数 OLLAMA_HOST があればそれを優先）",
+          "on_failure": "Ollama 未起動または未導入",
+          "script": "scripts/Measure-Offreco.ps1 -EnvironmentOnly",
+          "result_path": "triage.steps[1].passed"
+        },
+        {
+          "order": 3,
+          "item": "言語モデルが取得済みか",
+          "how": "Ollama のモデル一覧に対象モデルが存在するか（/api/tags）",
+          "on_failure": "モデル未取得",
+          "script": "scripts/Measure-Offreco.ps1 -EnvironmentOnly",
+          "result_path": "triage.steps[2].passed"
+        },
+        {
+          "order": 4,
+          "item": "測定スクリプトが完走するか",
+          "how": "同梱スクリプトの実行。LLM段と文字起こし段の双方が測定できることを確認する",
+          "on_failure": "推論環境の不具合",
+          "script": "scripts/Measure-Offreco.ps1 -GenerateAudio -WhisperCliPath <エンジン> -WhisperModel <モデル>",
+          "result_path": "triage.steps[3].passed",
+          "outputs": [
+            "scripts/results/offreco-measure_<ホスト名>_<日時>.md",
+            "scripts/results/offreco-measure_<ホスト名>_<日時>.json"
+          ],
+          "compare_with": "docs/01_目的とゴール定義書.md 付録B"
+        },
+        {
+          "order": 5,
+          "item": "短い音声で通しが動くか",
+          "how": "1分程度の音声ファイルで全段を実行する",
+          "on_failure": "長時間ファイル固有の問題（メモリ・タイムアウト）",
+          "script": null,
+          "result_path": "triage.steps[4].passed",
+          "note": "本スクリプトの対象外。アプリケーション本体で確認する"
+        }
+      ]
+    },
+    {
+      "id": "recording",
+      "title": "録音できない場合の切り分け",
+      "source": "docs/02_運用要件定義書.md 9.2",
+      "note": "処理の切り分けとは経路が異なる。外部で録音したファイルを取り込む経路は、これらの影響を受けない。",
+      "steps": [
+        {
+          "order": 1,
+          "item": "マイクがPCに接続・認識されているか",
+          "on_failure": "ハードウェアの問題",
+          "script": null
+        },
+        {
+          "order": 2,
+          "item": "Windows のプライバシー設定でマイクアクセスが許可されているか",
+          "on_failure": "許可されていない。設定で変更できる",
+          "script": null
+        },
+        {
+          "order": 3,
+          "item": "アプリケーションで選択中の録音デバイスが正しいか",
+          "on_failure": "既定デバイスが意図したマイクではない",
+          "script": null
+        },
+        {
+          "order": 4,
+          "item": "入力レベル表示が反応するか",
+          "on_failure": "ここで無反応なら録音しても無音になる",
+          "script": null
+        }
+      ]
+    }
+  ]
+}
