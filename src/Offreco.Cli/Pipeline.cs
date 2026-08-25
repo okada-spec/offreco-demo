@@ -124,4 +124,54 @@ internal static class PipelineCommand
         }
         catch (IOException) { return 0; }
     }
+
+    /// <summary>
+    /// 保存済みの文字起こしから議事録だけを作り直す。
+    ///
+    /// **文字起こしは何度でも再実行できるが、時間がかかる**（10分の音声で約2分）。
+    /// プロンプトやモデルを変えて試すとき、毎回やり直す必要はない（docs/04 の5.8）。
+    /// </summary>
+    public static async Task<int> RedoAsync(string meetingId, string? model)
+    {
+        var store = new MeetingStore();
+        var meeting = store.Find(meetingId);
+        if (meeting is null) { Console.Error.WriteLine($"会議が見つからない: {meetingId}"); return 1; }
+
+        var segments = store.LoadTranscript(meeting);
+        if (segments.Count == 0) { Console.Error.WriteLine("文字起こしが保存されていない。"); return 1; }
+
+        var prompts = PromptSet.Load();
+        using var ollama = new OllamaClient();
+        model ??= meeting.ModelRef ?? "gemma4:latest";
+
+        Console.WriteLine($"会議: {meeting.Title}  [{meeting.Id}]");
+        Console.WriteLine($"文字起こし: {segments.Count} セグメント（再利用）");
+        Console.WriteLine($"プロンプト: {prompts.Reference}");
+        Console.WriteLine();
+
+        var sw = Stopwatch.StartNew();
+        var generator = new MinutesGenerator(ollama, prompts, model);
+        var progress = new Progress<MinutesGenerator.Progress>(p =>
+            Console.WriteLine($"  チャンク {p.ChunkIndex}/{p.ChunkCount}  抽出 {p.ItemsSoFar} 件  読み込み {p.ReadTps:F1} tok/s"));
+
+        var items = await generator.GenerateAsync(segments, progress);
+        sw.Stop();
+
+        foreach (var f in generator.Failures) Console.Error.WriteLine($"  注意: {f}");
+
+        store.SaveMinutes(meeting, items);
+        meeting.PromptRef = generator.PromptRef;
+        meeting.ModelRef = generator.ModelRef;
+        store.Save(meeting);
+
+        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(meeting.DurationSeconds));
+        var outPath = Path.Combine(meeting.Folder, "minutes.md");
+        await File.WriteAllTextAsync(outPath, md);
+
+        Console.WriteLine();
+        Console.WriteLine($"完了 {sw.Elapsed.TotalSeconds:F1} 秒 / 抽出 {items.Count} 件");
+        Console.WriteLine(new string('-', 60));
+        Console.WriteLine(md);
+        return 0;
+    }
 }

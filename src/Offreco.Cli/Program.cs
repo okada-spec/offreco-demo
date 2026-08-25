@@ -17,6 +17,7 @@ try
         case "diag":    return CaptureDiagnostics.Run(args.Length > 1 && int.TryParse(args[1], out var d) ? d : 3);
         case "run":     return args.Length < 2 ? Usage() : await PipelineCommand.RunAsync(args[1], args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
         case "list":    return Meetings();
+        case "redo":    return args.Length < 2 ? Usage() : await PipelineCommand.RedoAsync(args[1], args.Length > 2 ? args[2] : null);
         default:        PrintUsage(); return 1;
     }
 }
@@ -39,6 +40,7 @@ static void PrintUsage()
           diag [秒]                     WASAPI 取り込み構成を実測で比較する
           run <音声> [会議名] [モデル]     取り込みから議事録の書き出しまで通す
           list                          会議を一覧する
+          redo <会議ID> [モデル]          文字起こしを再利用し、議事録だけ作り直す
         """);
 }
 

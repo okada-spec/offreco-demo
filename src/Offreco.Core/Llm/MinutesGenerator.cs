@@ -13,8 +13,20 @@ namespace Offreco.Core.Llm;
 /// </summary>
 public sealed class MinutesGenerator(OllamaClient ollama, PromptSet prompts, string model = "gemma4:latest")
 {
-    /// <summary>チャンクの目安トークン数（docs/04 の5.3）。具体値は T-27。</summary>
-    public int ChunkTargetTokens { get; init; } = 2500;
+    /// <summary>
+    /// チャンクの目安トークン数（docs/04 の5.3）。具体値は T-27。
+    ///
+    /// **入力の長さだけで決めてはならない。** チャンクが長いほど抽出される項目が増え、
+    /// 出力も長くなる。出力が <see cref="MaxOutputTokens"/> を超えると JSON が
+    /// 途中で切れ、**そのチャンクの成果が全部失われる**（実測で 0 件になった）。
+    /// </summary>
+    public int ChunkTargetTokens { get; init; } = 1200;
+
+    /// <summary>
+    /// 1チャンクあたりの出力上限。**十分な余裕を取ること**（docs/04 の5.6）。
+    /// 足りないと応答が途中で切れ、構造化出力が壊れる。
+    /// </summary>
+    public int MaxOutputTokens { get; init; } = 4096;
 
     /// <summary>前チャンクの末尾を何セグメント重ねるか。話題の切れ目をまたぐ決定を落とさないため。</summary>
     public int OverlapSegments { get; init; } = 2;
@@ -45,7 +57,7 @@ public sealed class MinutesGenerator(OllamaClient ollama, PromptSet prompts, str
             // **日本語は1文字あたり約 0.55 トークン**（実測。docs/01 の付録B.7）。
             // 安全側に 0.7 を用いる。過大に見積もっても num_ctx が少し大きくなるだけである。
             int estimated = (int)((prompts.System.Length + body.Length) * 0.7) + 512;
-            int numCtx = Math.Max(2048, (int)Math.Ceiling(estimated / 512.0) * 512);
+            int numCtx = Math.Max(2048, (int)Math.Ceiling((estimated + MaxOutputTokens) / 512.0) * 512);
 
             var request = new GenerateRequest
             {
@@ -55,7 +67,8 @@ public sealed class MinutesGenerator(OllamaClient ollama, PromptSet prompts, str
                 Think = false,
                 Format = MinutesSchema,
                 KeepAlive = 300,
-                Options = new GenerateOptions { NumCtx = numCtx, NumPredict = 2048, Temperature = 0.2 }
+                // num_ctx は入力と出力の**両方**を賄う必要がある。入力分だけでは足りない。
+                Options = new GenerateOptions { NumCtx = numCtx, NumPredict = MaxOutputTokens, Temperature = 0.2 }
             };
 
             var result = await ollama.GenerateAsync(request, ct);
@@ -66,6 +79,15 @@ public sealed class MinutesGenerator(OllamaClient ollama, PromptSet prompts, str
                 failures.Add(
                     $"チャンク {i + 1}: 入力が切り捨てられた疑いがある" +
                     $"（見積もり {estimated} トークンに対し {result.PromptEvalCount} しか読まれていない）");
+            }
+
+            // **出力の打ち切りも検証すること。** 入力の切り捨てと同じだけ重い。
+            // 構造化出力は途中で切れると JSON として壊れ、そのチャンクの成果が全部失われる。
+            if (string.Equals(result.DoneReason, "length", StringComparison.OrdinalIgnoreCase))
+            {
+                failures.Add(
+                    $"チャンク {i + 1}: 出力が上限（{MaxOutputTokens} トークン）で打ち切られた。" +
+                    $"**このチャンクの抽出結果は失われた。** チャンクを小さくするか上限を上げること");
             }
 
             var (items, error) = ParseItems(result.Response, chunk, byId);
@@ -135,23 +157,64 @@ public sealed class MinutesGenerator(OllamaClient ollama, PromptSet prompts, str
         return chunks;
     }
 
-    /// <summary>統合（docs/04 の5.4）。**LLM を使わない。** 重複除去は機械で足りる。</summary>
-    private static List<MinutesItem> Reduce(List<MinutesItem> items)
+    /// <summary>
+    /// 統合（docs/04 の5.4）。**LLM を使わない。** 重複除去は機械で足りる。
+    ///
+    /// **除去は2段階である。**
+    /// 1. 同一セグメントを根拠とし、本文が一致する項目
+    /// 2. **本文が高い割合で一致する項目**（根拠セグメントが違っても）
+    ///
+    /// 2段目を省くと、チャンクの重なり（<see cref="OverlapSegments"/>）と、
+    /// 会議中に同じ話題が繰り返される場合に、同じ項目が何度も並ぶ。
+    /// **実測で10分の音声から44件が出て、その大半が重複だった。**
+    /// </summary>
+    private List<MinutesItem> Reduce(List<MinutesItem> items)
     {
-        var seen = new HashSet<string>();
         var result = new List<MinutesItem>();
+        var kept = new List<(MinutesKind Kind, HashSet<string> Bigrams)>();
 
         foreach (var item in items.OrderBy(i => i.EvidenceAt))
         {
-            // 同一セグメントを根拠とし、本文が一致する項目はまとめる。
-            var key = $"{item.Kind}|{item.EvidenceSegmentId}|{Normalize(item.Text)}";
-            if (seen.Add(key)) result.Add(item);
+            var normalized = Normalize(item.Text);
+            if (normalized.Length == 0) continue;
+
+            var bigrams = Bigrams(normalized);
+            bool duplicate = kept.Any(k =>
+                k.Kind == item.Kind && Similarity(k.Bigrams, bigrams) >= SimilarityThreshold);
+
+            if (duplicate) continue;
+
+            kept.Add((item.Kind, bigrams));
+            result.Add(item);
         }
         return result;
     }
 
+    /// <summary>
+    /// 同一とみなす本文の一致率。**高すぎると重複が残り、低すぎると別の事項が消える。**
+    /// 消えるほうが重い（抽出漏れは議事録に載らなかった決定を意味する）ため、高めに置く。
+    /// </summary>
+    public double SimilarityThreshold { get; init; } = 0.80;
+
     private static string Normalize(string s) =>
         new(s.Where(c => !char.IsWhiteSpace(c) && !char.IsPunctuation(c)).ToArray());
+
+    private static HashSet<string> Bigrams(string s)
+    {
+        var set = new HashSet<string>();
+        if (s.Length == 1) { set.Add(s); return set; }
+        for (int i = 0; i + 2 <= s.Length; i++) set.Add(s.Substring(i, 2));
+        return set;
+    }
+
+    /// <summary>文字バイグラムの Jaccard 係数。日本語は語の区切りが無いため、文字単位で見る。</summary>
+    private static double Similarity(HashSet<string> a, HashSet<string> b)
+    {
+        if (a.Count == 0 || b.Count == 0) return 0;
+        int intersection = a.Count <= b.Count ? a.Count(b.Contains) : b.Count(a.Contains);
+        int union = a.Count + b.Count - intersection;
+        return union == 0 ? 0 : (double)intersection / union;
+    }
 
     private (List<MinutesItem> Items, string? Error) ParseItems(
         string response, List<TranscriptSegment> chunk, Dictionary<int, TranscriptSegment> byId)
