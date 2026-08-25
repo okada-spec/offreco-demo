@@ -1,4 +1,5 @@
 using Offreco.Cli;
+using Offreco.Core.Meetings;
 using Offreco.Core.Recording;
 
 // オフレコ CLI。ベータ段階では、パイプラインの各段を個別に叩いて検証するための入口である。
@@ -14,6 +15,8 @@ try
         case "rec":     return Record(args);
         case "repair":  return Repair(args);
         case "diag":    return CaptureDiagnostics.Run(args.Length > 1 && int.TryParse(args[1], out var d) ? d : 3);
+        case "run":     return args.Length < 2 ? Usage() : await PipelineCommand.RunAsync(args[1], args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
+        case "list":    return Meetings();
         default:        PrintUsage(); return 1;
     }
 }
@@ -22,6 +25,8 @@ catch (Exception ex)
     Console.Error.WriteLine($"失敗: {ex.Message}");
     return 1;
 }
+
+static int Usage() { PrintUsage(); return 1; }
 
 static void PrintUsage()
 {
@@ -32,6 +37,8 @@ static void PrintUsage()
           rec <出力.wav> [秒] [デバイスID]  マイク録音する（既定10秒）
           repair <入力.wav>             ヘッダが未確定の録音を復旧する
           diag [秒]                     WASAPI 取り込み構成を実測で比較する
+          run <音声> [会議名] [モデル]     取り込みから議事録の書き出しまで通す
+          list                          会議を一覧する
         """);
 }
 
@@ -101,5 +108,26 @@ static int Repair(string[] args)
     var path = Path.GetFullPath(args[1]);
     var repaired = WavHeader.TryRepair(path);
     Console.WriteLine(repaired ? $"復旧した: {path}" : "復旧の必要はない（ヘッダは健全、または対象外の形式）。");
+    return 0;
+}
+
+static int Meetings()
+{
+    var store = new MeetingStore();
+    var all = store.List();
+    Console.WriteLine($"保存先: {store.Root}");
+    Console.WriteLine();
+    if (all.Count == 0)
+    {
+        // 0件のときに何をすればよいかを示す（docs/04 の8.7）。
+        Console.WriteLine("会議がまだありません。");
+        Console.WriteLine("  offreco run <音声ファイル> \"会議名\"   で1件目を作れます。");
+        return 0;
+    }
+    foreach (var m in all)
+    {
+        Console.WriteLine($"{m.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm}  {m.State,-11}  {m.Title}");
+        Console.WriteLine($"    {m.Folder}");
+    }
     return 0;
 }

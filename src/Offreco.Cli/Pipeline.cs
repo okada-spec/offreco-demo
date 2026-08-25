@@ -1,0 +1,127 @@
+using System.Diagnostics;
+using Offreco.Core.Export;
+using Offreco.Core.Llm;
+using Offreco.Core.Meetings;
+using Offreco.Core.Pipeline;
+
+namespace Offreco.Cli;
+
+/// <summary>取り込みから書き出しまでの通し（docs/04 の4.1）。3段構成である。</summary>
+internal static class PipelineCommand
+{
+    public static async Task<int> RunAsync(string audioPath, string? title, string? model)
+    {
+        audioPath = Path.GetFullPath(audioPath);
+        if (!File.Exists(audioPath)) { Console.Error.WriteLine($"見つからない: {audioPath}"); return 1; }
+
+        var tools = ToolPaths.Resolve();
+        var store = new MeetingStore();
+        var prompts = PromptSet.Load();
+        using var ollama = new OllamaClient();
+        model ??= "gemma4:latest";
+
+        // --- 処理開始前の検証（docs/04 の10.3）。始めてから失敗させない。
+        var (reachable, models, error) = await ollama.PingAsync();
+        if (!reachable)
+        {
+            Console.Error.WriteLine($"Ollama に接続できない（{ollama.BaseUrl}）: {error}");
+            Console.Error.WriteLine("Ollama が起動しているか確認すること（docs/02 の9.1 の順序2）。");
+            return 1;
+        }
+        if (!models.Contains(model))
+        {
+            Console.Error.WriteLine($"モデル '{model}' が未取得。取得済み: {string.Join(", ", models)}");
+            return 1;
+        }
+
+        var meeting = store.Create(title);
+        Console.WriteLine($"会議: {meeting.Title}  [{meeting.Id}]");
+        Console.WriteLine($"保存先: {meeting.Folder}");
+        Console.WriteLine();
+
+        var total = Stopwatch.StartNew();
+
+        // --- 1段目: 音声整形
+        Console.Write("[1/3] 音声整形 … ");
+        var sw = Stopwatch.StartNew();
+        var prepared = await new AudioConverter(tools).PrepareAsync(audioPath, store.PreparedPath(meeting));
+        var audioSeconds = WavDurationSeconds(prepared);
+        Console.WriteLine($"完了 ({sw.Elapsed.TotalSeconds:F1}秒) / 音声長 {TimeSpan.FromSeconds(audioSeconds):mm\\:ss}");
+
+        // --- 2段目: 文字起こし
+        // **直前に LLM をアンロードする**（docs/04 の4.6）。
+        // 常駐で約9GB を占有し、CPU の食い合いで所要時間が約2倍になる。
+        await ollama.UnloadAsync(model);
+
+        Console.Write("[2/3] 文字起こし … ");
+        sw.Restart();
+        var segments = await new Transcriber(tools).TranscribeAsync(prepared);
+        sw.Stop();
+        var ratio = audioSeconds > 0 ? sw.Elapsed.TotalSeconds / audioSeconds : 0;
+        Console.WriteLine($"完了 ({sw.Elapsed.TotalSeconds:F1}秒 / 実時間比 {ratio:F3}) / {segments.Count} セグメント");
+
+        store.SaveTranscript(meeting, segments);
+        meeting.State = MeetingState.Transcribed;
+        meeting.DurationSeconds = audioSeconds;
+        meeting.TranscribeModelRef = Path.GetFileName(tools.WhisperModel);
+        store.Save(meeting);
+
+        if (segments.Count == 0)
+        {
+            Console.Error.WriteLine("文字起こしが空である。音声に発話が含まれているか確認すること。");
+            return 1;
+        }
+
+        // --- 3段目: 議事録生成
+        Console.WriteLine("[3/3] 議事録生成 …");
+        sw.Restart();
+        var generator = new MinutesGenerator(ollama, prompts, model);
+        var progress = new Progress<MinutesGenerator.Progress>(p =>
+            Console.WriteLine($"      チャンク {p.ChunkIndex}/{p.ChunkCount}  抽出 {p.ItemsSoFar} 件  読み込み {p.ReadTps:F1} tok/s"));
+
+        var items = await generator.GenerateAsync(segments, progress);
+        sw.Stop();
+        Console.WriteLine($"      完了 ({sw.Elapsed.TotalSeconds:F1}秒)");
+
+        // **失敗は黙って捨てない**（docs/04 の5.5）。
+        foreach (var f in generator.Failures) Console.Error.WriteLine($"      注意: {f}");
+
+        store.SaveMinutes(meeting, items);
+        meeting.PromptRef = generator.PromptRef;
+        meeting.ModelRef = generator.ModelRef;
+        meeting.State = MeetingState.Completed;
+        store.Save(meeting);
+        store.CleanIntermediate(meeting);
+
+        // --- 書き出し
+        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(audioSeconds));
+        var outPath = Path.Combine(meeting.Folder, "minutes.md");
+        await File.WriteAllTextAsync(outPath, md);
+
+        total.Stop();
+        Console.WriteLine();
+        Console.WriteLine($"通し {total.Elapsed.TotalSeconds:F1} 秒 / 抽出 {items.Count} 件");
+        Console.WriteLine($"書き出し: {outPath}");
+        Console.WriteLine();
+        Console.WriteLine(new string('-', 60));
+        Console.WriteLine(md);
+        return 0;
+    }
+
+    /// <summary>16bit PCM wav の長さ。ヘッダの data サイズから求める。</summary>
+    private static double WavDurationSeconds(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            using var br = new BinaryReader(fs);
+            fs.Position = 24; int sampleRate = br.ReadInt32();
+            fs.Position = 34; int bits = br.ReadInt16();
+            fs.Position = 22; int channels = br.ReadInt16();
+            long dataBytes = fs.Length - 44;
+            int bytesPerSecond = sampleRate * channels * (bits / 8);
+            return bytesPerSecond > 0 ? (double)dataBytes / bytesPerSecond : 0;
+        }
+        catch (IOException) { return 0; }
+    }
+}
