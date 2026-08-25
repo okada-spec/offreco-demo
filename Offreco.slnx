@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Offreco.App/Offreco.App.csproj" />
+    <Project Path="src/Offreco.Cli/Offreco.Cli.csproj" />
+    <Project Path="src/Offreco.Core/Offreco.Core.csproj" />
+  </Folder>
+</Solution>
