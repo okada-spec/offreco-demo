@@ -12,4 +12,7 @@ public interface IShell
     bool IsBusy { get; set; }
 
     void RefreshFooter();
+
+    /// <summary>処理完了の通知（docs/04 の10.2、F-21・T-26）。タスクバーの点滅＋トレイのバルーン通知。</summary>
+    void NotifyCompleted(string title, string message);
 }

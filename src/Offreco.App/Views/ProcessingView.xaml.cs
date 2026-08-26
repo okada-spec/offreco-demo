@@ -105,6 +105,7 @@ public partial class ProcessingView : UserControl
             store.CleanIntermediate(_meeting);
 
             _shell.IsBusy = false;
+            _shell.NotifyCompleted("議事録が完成しました", $"{_meeting.Title}　抽出 {items.Count} 件");
             _shell.Navigate(new MinutesView(_shell, _meeting, items), _meeting.Title);
         }
         catch (Exception ex)
@@ -119,6 +120,7 @@ public partial class ProcessingView : UserControl
     private void ShowError(string message)
     {
         _shell.IsBusy = false;
+        _shell.NotifyCompleted("処理に失敗しました", _meeting.Title);
         ErrorText.Text = message;
         ErrorBox.Visibility = Visibility.Visible;
     }

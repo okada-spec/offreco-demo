@@ -1,0 +1,62 @@
+﻿[
+    {
+        "TargetTok":  2000,
+        "InputTok":  1738,
+        "ReadTps":  19.64,
+        "ReadSec":  88.5,
+        "GenTps":  11.98,
+        "TotalSec":  108.1,
+        "NumCtx":  4096,
+        "Truncated":  false
+    },
+    {
+        "TargetTok":  4000,
+        "InputTok":  3437,
+        "ReadTps":  18.88,
+        "ReadSec":  182.1,
+        "GenTps":  10.88,
+        "TotalSec":  199.4,
+        "NumCtx":  6144,
+        "Truncated":  false
+    },
+    {
+        "TargetTok":  8000,
+        "InputTok":  6852,
+        "ReadTps":  18.36,
+        "ReadSec":  373.3,
+        "GenTps":  9.27,
+        "TotalSec":  390.9,
+        "NumCtx":  10240,
+        "Truncated":  false
+    },
+    {
+        "TargetTok":  12000,
+        "InputTok":  10269,
+        "ReadTps":  16.06,
+        "ReadSec":  639.5,
+        "GenTps":  7.54,
+        "TotalSec":  656.6,
+        "NumCtx":  14336,
+        "Truncated":  false
+    },
+    {
+        "TargetTok":  16000,
+        "InputTok":  13690,
+        "ReadTps":  14.61,
+        "ReadSec":  937.1,
+        "GenTps":  6.58,
+        "TotalSec":  1117.6,
+        "NumCtx":  18432,
+        "Truncated":  false
+    },
+    {
+        "TargetTok":  19000,
+        "InputTok":  16243,
+        "ReadTps":  14.84,
+        "ReadSec":  1094.9,
+        "GenTps":  6.48,
+        "TotalSec":  1189.9,
+        "NumCtx":  21504,
+        "Truncated":  false
+    }
+]

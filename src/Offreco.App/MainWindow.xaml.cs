@@ -8,6 +8,7 @@ namespace Offreco.App;
 public partial class MainWindow : Window, IShell
 {
     private readonly Stack<(UserControl View, string Title)> _history = new();
+    private readonly TrayNotifier _tray = new();
 
     public bool IsBusy { get; set; }
 
@@ -16,6 +17,7 @@ public partial class MainWindow : Window, IShell
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
+        Closed += (_, _) => _tray.Dispose();
         RefreshFooter();
     }
 
@@ -72,6 +74,13 @@ public partial class MainWindow : Window, IShell
     /// 全画面共通の提示（docs/03 の3.2、T-36）。
     /// 保存先パス（D-1）・無保証および AI 下書きである旨（F-26）・使用量の増加（D-10）。
     /// </summary>
+    /// <summary>処理完了の通知（T-26）。ウィンドウが前面に無くても気づけるようにする。</summary>
+    public void NotifyCompleted(string title, string message)
+    {
+        TrayNotifier.FlashTaskbar(this);
+        _tray.NotifyCompleted(title, message);
+    }
+
     public void RefreshFooter()
     {
         var sizeGb = AppServices.Store.TotalSizeBytes() / 1024.0 / 1024.0 / 1024.0;

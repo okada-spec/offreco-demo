@@ -20,7 +20,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]   $Model     = 'gemma4:latest',
+    [string]   $Model     = 'offreco-minutes:latest',
     [string]   $OllamaUrl = $(if ($env:OLLAMA_HOST) { $env:OLLAMA_HOST } else { 'http://127.0.0.1:11434' }),
     [int[]]    $TargetTokens = @(2000, 4000, 8000, 12000, 16000, 19000),
     [string]   $OutFile   = ''

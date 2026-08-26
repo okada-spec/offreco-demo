@@ -10,6 +10,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- 完了通知のトレイアイコン用（T-26）。トースト通知は非パッケージ配布ではアプリID登録が要るため見送る（docs/04 の10.2）。 -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms の暗黙 using が WPF の同名型（UserControl・Application 等）と衝突するため除外する。
+         System.Windows.Forms が要るファイル（TrayNotifier.cs）では明示的に using する。 -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <PropertyGroup>
     <AssemblyName>Offreco</AssemblyName>
 
     <!-- 自己完結・単一ファイル発行（docs/04 の2.2.2・9.1）。
