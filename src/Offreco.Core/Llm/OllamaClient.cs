@@ -94,6 +94,42 @@ public sealed class OllamaClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// オフレコ専用モデルの作成（docs/04 の5.7）。
+    ///
+    /// **派生モデル（`gamma4-g-ja` 等）を既定にしてはならない。** 素の gemma4 を親とし、
+    /// 本アプリ用のパラメータだけを被せる。システムプロンプトはここで焼き込まず、
+    /// 実行時に渡す（5.8、F-30）。
+    /// </summary>
+    public async Task CreateModelAsync(
+        string name, string from, IReadOnlyDictionary<string, object> parameters,
+        IProgress<PullProgress>? progress = null, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/create")
+        {
+            Content = JsonContent.Create(new { model = name, from, parameters, stream = true })
+        };
+        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        res.EnsureSuccessStatusCode();
+
+        await using var stream = await res.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+
+        string? line;
+        while ((line = await reader.ReadLineAsync(ct)) is not null)
+        {
+            if (line.Length == 0) continue;
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+
+            var status = root.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "";
+            var error = root.TryGetProperty("error", out var er) ? er.GetString() : null;
+            if (error is not null) throw new InvalidOperationException($"モデルの作成に失敗した: {error}");
+
+            progress?.Report(new PullProgress(status, 0, 0));
+        }
+    }
+
     public async Task<GenerateResult> GenerateAsync(GenerateRequest request, CancellationToken ct = default)
     {
         using var res = await _http.PostAsJsonAsync("/api/generate", request, JsonOpts, ct);

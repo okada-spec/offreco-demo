@@ -26,6 +26,9 @@
     <!-- プロンプトはコードに埋め込まず、外部ファイルとして配る（docs/04 の5.8） -->
     <Content Include="..\..\prompts\**\*" Link="prompts\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- オフレコ専用 Ollama モデルの定義（docs/04 の5.7） -->
+    <Content Include="..\..\ollama\**\*" Link="ollama\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

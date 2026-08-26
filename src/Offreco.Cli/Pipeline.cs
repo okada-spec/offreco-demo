@@ -18,7 +18,7 @@ internal static class PipelineCommand
         var store = new MeetingStore();
         var prompts = PromptSet.Load();
         using var ollama = new OllamaClient();
-        model ??= "gemma4:latest";
+        model ??= "offreco-minutes:latest";
 
         // --- 処理開始前の検証（docs/04 の10.3）。始めてから失敗させない。
         var (reachable, models, error) = await ollama.PingAsync();
@@ -125,7 +125,7 @@ internal static class PipelineCommand
 
         var prompts = PromptSet.Load();
         using var ollama = new OllamaClient();
-        model ??= meeting.ModelRef ?? "gemma4:latest";
+        model ??= meeting.ModelRef ?? "offreco-minutes:latest";
 
         Console.WriteLine($"会議: {meeting.Title}  [{meeting.Id}]");
         Console.WriteLine($"文字起こし: {segments.Count} セグメント（再利用）");

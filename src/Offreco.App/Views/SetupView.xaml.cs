@@ -12,8 +12,11 @@ namespace Offreco.App.Views;
 /// </summary>
 public partial class SetupView : UserControl
 {
+    private const string BaseModel = "gemma4:latest";
+
     private readonly IShell _shell;
     private bool _modelPresent;
+    private bool _baseModelPresent;
 
     public SetupView(IShell shell)
     {
@@ -47,21 +50,26 @@ public partial class SetupView : UserControl
             : $"✗ Ollama に接続できません。起動しているか確認してください（{error}）";
 
         _modelPresent = models.Contains(AppServices.ModelName);
+        _baseModelPresent = models.Contains(BaseModel);
+
         ModelStatus.Text = _modelPresent
             ? $"✓ モデル {AppServices.ModelName} を検出しました"
-            : $"○ モデル {AppServices.ModelName} が未取得です";
+            : _baseModelPresent
+                ? $"○ 親モデル（{BaseModel}）はあるが、専用モデル {AppServices.ModelName} が未作成です"
+                : $"○ モデル {AppServices.ModelName} が未取得です（{BaseModel} の取得から必要）";
 
-        // 派生モデルを既定にしてはならない（docs/04 の5.7）。存在に気づかせる。
-        var derived = models.Where(m => m != AppServices.ModelName &&
-            m.Contains("gemma", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (!_modelPresent && derived.Count > 0)
+        // 派生モデルを既定にしてはならない（docs/04 の5.7）。gamma4-g-ja 等は利用者自身の
+        // 用途であり、本アプリからは触れない。ここでは気づかせるだけにとどめる。
+        var others = models.Where(m => m != AppServices.ModelName && m != BaseModel).ToList();
+        if (!_modelPresent && others.Count > 0)
         {
-            WarnText.Text = $"派生モデル（{string.Join(", ", derived)}）が見つかりましたが、本用途には使えません。" +
-                             $"{AppServices.ModelName} を別途取得してください。";
+            WarnText.Text = $"他のモデル（{string.Join(", ", others)}）が見つかりましたが、本用途には使いません。" +
+                             $"{AppServices.ModelName} を別途用意します。";
             WarnText.Visibility = Visibility.Visible;
         }
 
         PullButton.Visibility = reachable && !_modelPresent ? Visibility.Visible : Visibility.Collapsed;
+        PullButton.Content = _baseModelPresent ? "専用モデルを作成" : "モデルを取得して作成";
 
         ContinueButton.IsEnabled = mem.Ok && tools is not null && reachable && _modelPresent;
     }
@@ -82,14 +90,28 @@ public partial class SetupView : UserControl
 
         try
         {
-            await AppServices.Ollama.PullModelAsync(AppServices.ModelName, progress);
+            // --- 親モデルが無ければ、まず取得する（レジストリからの pull）。
+            if (!_baseModelPresent)
+            {
+                PullText.Text = $"{BaseModel} を取得しています…";
+                await AppServices.Ollama.PullModelAsync(BaseModel, progress);
+            }
+
+            // --- 専用モデルを作成する（レジストリには存在しないため pull ではなく create）。
+            PullBar.IsIndeterminate = true;
+            PullText.Text = $"{AppServices.ModelName} を作成しています…";
+
+            var modelfile = AppServices.LoadModelfileParameters();
+            var createProgress = new Progress<PullProgress>(p => PullText.Text = p.Status);
+            await AppServices.Ollama.CreateModelAsync(AppServices.ModelName, BaseModel, modelfile, createProgress);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"モデルの取得に失敗しました: {ex.Message}", "オフレコ", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"モデルの準備に失敗しました: {ex.Message}", "オフレコ", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
+            PullBar.IsIndeterminate = false;
             RecheckButton.IsEnabled = true;
             await CheckAsync();
         }
