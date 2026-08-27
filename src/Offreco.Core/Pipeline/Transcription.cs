@@ -59,6 +59,7 @@ public sealed class Transcriber(ToolPaths tools)
             "-t", Environment.ProcessorCount.ToString(),  // **必須。既定の4スレッドでは1.7倍遅くなる**
             "-np",                                        // 標準出力への全文出力を抑止する
             "-oj",                                        // 時刻付きの構造化出力
+            "-ojf",                                        // トークン単位の確信度を含める（低信頼区間の検出、下記参照）
             "-mc", "0",                                   // **必須。文脈の持ち越しを止める**（下記参照）
             "-sns",                                        // 非発話トークン（「(笑い声)」等）を抑止する
             "-of", outBase
@@ -115,7 +116,15 @@ public sealed class Transcriber(ToolPaths tools)
             if (runLength >= 3)
             {
                 // 3件以上の暴走区間。1件へ畳み込む（開始は最初、終了は最後、本文は最初の1件分のみ）。
-                result.Add(segments[i] with { Id = result.Count, End = segments[j - 1].End });
+                // **RepeatCollapsed を立てる。** 暴走は自己強化的で確信度がむしろ高く出ることがあり
+                // （実測、T-33）、AvgLogProb のしきい値だけでは検出できないため、検出済みの畳み込みで
+                // あることを別途フラグとして残す（`Meetings/Models.cs` の `TranscriptSegment.IsLowConfidence`）。
+                var worst = segments.Skip(i).Take(runLength).Min(s => s.AvgLogProb);
+                result.Add(segments[i] with
+                {
+                    Id = result.Count, End = segments[j - 1].End,
+                    RepeatCollapsed = true, AvgLogProb = worst
+                });
             }
             else
             {
@@ -169,8 +178,39 @@ public sealed class Transcriber(ToolPaths tools)
             }
 
             list.Add(new TranscriptSegment(
-                id++, TimeSpan.FromMilliseconds(fromMs), TimeSpan.FromMilliseconds(toMs), text));
+                id++, TimeSpan.FromMilliseconds(fromMs), TimeSpan.FromMilliseconds(toMs), text,
+                AvgLogProb: AverageLogProb(item)));
         }
         return list;
+    }
+
+    /// <summary>
+    /// トークン平均対数確率（`-ojf`が出力する`tokens[].p`から算出。T-33）。
+    ///
+    /// **確信度の指標であり、暴走ループの検出には使えない。** 暴走は自己強化的であり、
+    /// むしろ高い確信度で出力されることがある（実測：同一文言を50回繰り返した区間の
+    /// 平均対数確率は、正常な区間の中央値より高かった）。暴走の検出は
+    /// <see cref="CollapseRepeatedRuns"/> が別に担う。この値は、暴走ではない、
+    /// 通常の意味で確信度が低い区間（雑音・不明瞭な発話等）を検出するためのものである。
+    ///
+    /// 特殊トークン（`[_BEG_]` 等）は本文の確信度と無関係なため除外する。
+    /// </summary>
+    private static double AverageLogProb(JsonElement item)
+    {
+        if (!item.TryGetProperty("tokens", out var tokens) || tokens.GetArrayLength() == 0)
+            return double.NaN;
+
+        double sum = 0;
+        int count = 0;
+        foreach (var tok in tokens.EnumerateArray())
+        {
+            var tokText = tok.TryGetProperty("text", out var tt) ? tt.GetString() ?? "" : "";
+            if (tokText.StartsWith("[_")) continue;
+            if (!tok.TryGetProperty("p", out var pEl)) continue;
+
+            sum += Math.Log(Math.Max(pEl.GetDouble(), 1e-9));
+            count++;
+        }
+        return count == 0 ? double.NaN : sum / count;
     }
 }

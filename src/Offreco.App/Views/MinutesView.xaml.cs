@@ -262,7 +262,9 @@ public partial class MinutesView : UserControl
         FirstSegmentId = bucket[0].Id,
         LastSegmentId = bucket[^1].Id,
         Start = bucket[0].Start,
-        Text = string.Join(" ", bucket.Select(s => s.Text))
+        Text = string.Join(" ", bucket.Select(s => s.Text)),
+        // 束ねた区間のいずれか1件でも低信頼なら、行全体に注意を促す（T-33、04の8.5a）。
+        IsLowConfidence = bucket.Any(s => s.IsLowConfidence)
     };
 
     private static string FormatTime(TimeSpan t) =>
@@ -312,6 +314,9 @@ internal sealed class TranscriptRow
     public required TimeSpan Start { get; init; }
     public required string Text { get; init; }
 
+    /// <summary>原本の録音で確認すべき区間か（T-33、04の8.5a）。低信頼または暴走ループとして検出済み。</summary>
+    public bool IsLowConfidence { get; init; }
+
     public string Display =>
-        $"[{(Start.TotalHours >= 1 ? Start.ToString(@"h\:mm\:ss") : Start.ToString(@"mm\:ss"))}] {Text}";
+        $"{(IsLowConfidence ? "⚠ " : "")}[{(Start.TotalHours >= 1 ? Start.ToString(@"h\:mm\:ss") : Start.ToString(@"mm\:ss"))}] {Text}";
 }

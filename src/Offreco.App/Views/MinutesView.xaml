@@ -99,7 +99,26 @@
             <!-- 右：文字起こし（docs/03 の F-18） -->
             <DockPanel Grid.Column="2">
                 <TextBlock Text="文字起こし" FontWeight="Bold" FontSize="15" DockPanel.Dock="Top" Margin="0,0,0,8"/>
-                <ListBox x:Name="TranscriptList" DisplayMemberPath="Display" FontSize="12"/>
+                <TextBlock Text="⚠ の区間は文字起こしの確信度が低い、または暴走ループとして検出された。原本の録音で確認すること（T-33）。"
+                           DockPanel.Dock="Top" FontSize="11" Foreground="#a05a00" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <ListBox x:Name="TranscriptList" FontSize="12">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Display}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLowConfidence}" Value="True">
+                                                <Setter Property="Foreground" Value="#a05a00"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Grid>
     </Grid>

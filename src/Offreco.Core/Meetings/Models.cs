@@ -19,7 +19,35 @@ public enum MinutesKind
 /// 文字起こしの1セグメント（docs/04 の7.1）。
 /// whisper.cpp が出力する単位をそのまま使い、独自に再分割しない。
 /// </summary>
-public sealed record TranscriptSegment(int Id, TimeSpan Start, TimeSpan End, string Text);
+/// <param name="AvgLogProb">
+/// トークン平均対数確率（whisper.cppの`-ojf`出力から算出）。**未計算（過去の保存データ等）は `NaN`。**
+/// </param>
+/// <param name="RepeatCollapsed">
+/// 暴走ループとして畳み込まれた区間か（`Transcriber.CollapseRepeatedRuns`、T-33）。
+/// </param>
+public sealed record TranscriptSegment(
+    int Id, TimeSpan Start, TimeSpan End, string Text,
+    double AvgLogProb = double.NaN, bool RepeatCollapsed = false)
+{
+    /// <summary>
+    /// 画面で「原本の録音で確認を」と促すべきか（T-33、04の8.5a）。
+    ///
+    /// **確信度だけでは暴走ループを検出できない。** 暴走は自己強化的であり、
+    /// むしろ通常より高い確信度で出力されることが実測で確認された（同一文言を
+    /// 50回繰り返した区間の平均対数確率は、正常な区間の中央値より高かった）。
+    /// そのため、畳み込み検出（<see cref="RepeatCollapsed"/>）と確信度のしきい値、
+    /// **両方のいずれかに該当すれば低信頼とする。**
+    /// </summary>
+    public bool IsLowConfidence =>
+        RepeatCollapsed || (!double.IsNaN(AvgLogProb) && AvgLogProb <= LowConfidenceThreshold);
+
+    /// <summary>
+    /// **実測による暫定値（T-33、2026-08-27〜28）。** 実会議の録音で、崩れた区間は
+    /// -1.4以下、正常な区間は概ね-0.9より上だった。評価セット（T-39）が無いため、
+    /// 安全側に-1.0で線を引く。**件数が少なく、確定した閾値ではない。**
+    /// </summary>
+    public const double LowConfidenceThreshold = -1.0;
+}
 
 /// <summary>
 /// 議事録の1項目（docs/04 の7.3）。
