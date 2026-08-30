@@ -7,7 +7,9 @@ namespace Offreco.Core.Export;
 /// <summary>テキスト形式での書き出し（docs/03 の F-19）。Markdown の記法を持たない同一構成。</summary>
 public static class PlainTextExporter
 {
-    public static string Build(Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null)
+    public static string Build(
+        Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null,
+        IReadOnlyList<TranscriptSegment>? transcript = null)
     {
         var sb = new StringBuilder();
 
@@ -25,6 +27,20 @@ public static class PlainTextExporter
         Section(sb, "決定事項", items.Where(i => i.Kind == MinutesKind.Decision));
         Section(sb, "ToDo", items.Where(i => i.Kind == MinutesKind.Todo), showOwner: true);
         Section(sb, "未決事項", items.Where(i => i.Kind == MinutesKind.Open));
+
+        // --- 付録：文字起こし全文（T-33、⚠は低信頼・暴走検出区間。原本の録音で確認すること）
+        if (transcript is { Count: > 0 })
+        {
+            sb.AppendLine("[付録：文字起こし全文]");
+            sb.AppendLine("⚠ の区間は文字起こしの確信度が低い、または暴走ループとして検出された。原本の録音で確認すること。");
+            sb.AppendLine();
+            foreach (var row in TranscriptBundle.Build(transcript))
+            {
+                var mark = row.IsLowConfidence ? "⚠ " : "  ";
+                sb.AppendLine($"{mark}[{FormatTime(row.Start)}] {row.Text}");
+            }
+            sb.AppendLine();
+        }
 
         return sb.ToString();
     }

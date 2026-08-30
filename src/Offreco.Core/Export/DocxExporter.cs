@@ -16,14 +16,16 @@ public static class DocxExporter
 {
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    public static void Save(string path, Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null)
+    public static void Save(
+        string path, Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null,
+        IReadOnlyList<TranscriptSegment>? transcript = null)
     {
         using var fs = new FileStream(path, FileMode.Create, FileAccess.Write);
         using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
 
         WriteEntry(zip, "[Content_Types].xml", ContentTypesXml);
         WriteEntry(zip, "_rels/.rels", RelsXml);
-        WriteEntry(zip, "word/document.xml", BuildDocumentXml(meeting, items, duration));
+        WriteEntry(zip, "word/document.xml", BuildDocumentXml(meeting, items, duration, transcript));
     }
 
     private static void WriteEntry(ZipArchive zip, string name, string content)
@@ -33,7 +35,9 @@ public static class DocxExporter
         writer.Write(content);
     }
 
-    private static string BuildDocumentXml(Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration)
+    private static string BuildDocumentXml(
+        Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration,
+        IReadOnlyList<TranscriptSegment>? transcript)
     {
         var body = new XElement(W + "body");
 
@@ -49,6 +53,20 @@ public static class DocxExporter
         Section(body, "決定事項", items.Where(i => i.Kind == MinutesKind.Decision));
         Section(body, "ToDo", items.Where(i => i.Kind == MinutesKind.Todo), showOwner: true);
         Section(body, "未決事項", items.Where(i => i.Kind == MinutesKind.Open));
+
+        // --- 付録：文字起こし全文（T-33、⚠は低信頼・暴走検出区間。原本の録音で確認すること）
+        if (transcript is { Count: > 0 })
+        {
+            body.Add(Paragraph("付録：文字起こし全文", bold: true, sizeHalfPoints: 26));
+            body.Add(Paragraph(
+                "⚠ の区間は文字起こしの確信度が低い、または暴走ループとして検出された。原本の録音で確認すること。",
+                italic: true));
+            foreach (var row in TranscriptBundle.Build(transcript))
+            {
+                var mark = row.IsLowConfidence ? "⚠ " : "";
+                body.Add(Paragraph($"{mark}[{FormatTime(row.Start)}] {row.Text}"));
+            }
+        }
 
         body.Add(new XElement(W + "sectPr"));
 

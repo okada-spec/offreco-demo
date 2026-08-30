@@ -12,7 +12,9 @@ namespace Offreco.Core.Export;
 /// </summary>
 public static class MarkdownExporter
 {
-    public static string Build(Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null)
+    public static string Build(
+        Meeting meeting, IReadOnlyList<MinutesItem> items, TimeSpan? duration = null,
+        IReadOnlyList<TranscriptSegment>? transcript = null)
     {
         var sb = new StringBuilder();
 
@@ -35,6 +37,23 @@ public static class MarkdownExporter
         Section(sb, "決定事項", items.Where(i => i.Kind == MinutesKind.Decision));
         Section(sb, "ToDo", items.Where(i => i.Kind == MinutesKind.Todo), showOwner: true);
         Section(sb, "未決事項", items.Where(i => i.Kind == MinutesKind.Open));
+
+        // --- 付録：文字起こし全文（利用者フィードバックにより2026-08-30追加）。
+        // **画面と同じ束ね（T-22）・同じ低信頼マーク（T-33、⚠）を使う。** 生の文字起こしを
+        // 「正式な記録」であるかのように見せないため、⚠は書き出しでも必ず残すこと。
+        if (transcript is { Count: > 0 })
+        {
+            sb.AppendLine("## 付録：文字起こし全文");
+            sb.AppendLine();
+            sb.AppendLine("> ⚠ の区間は文字起こしの確信度が低い、または暴走ループとして検出された。原本の録音で確認すること（T-33）。");
+            sb.AppendLine();
+            foreach (var row in TranscriptBundle.Build(transcript))
+            {
+                var mark = row.IsLowConfidence ? "⚠ " : "";
+                sb.AppendLine($"{mark}[{FormatTime(row.Start)}] {row.Text}");
+                sb.AppendLine();
+            }
+        }
 
         return sb.ToString();
     }

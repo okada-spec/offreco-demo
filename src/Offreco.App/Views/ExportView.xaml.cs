@@ -18,6 +18,7 @@ public partial class ExportView : UserControl
     private readonly IShell _shell;
     private readonly Meeting _meeting;
     private readonly IReadOnlyList<MinutesItem> _items;
+    private readonly IReadOnlyList<TranscriptSegment> _transcript;
     private string? _lastSavedPath;
 
     public ExportView(IShell shell, Meeting meeting, IReadOnlyList<MinutesItem> items)
@@ -26,6 +27,8 @@ public partial class ExportView : UserControl
         _shell = shell;
         _meeting = meeting;
         _items = items;
+        // **文字起こし全文を付録として書き出す**（T-33、利用者フィードバックにより2026-08-30追加）。
+        _transcript = AppServices.Store.LoadTranscript(meeting);
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -48,16 +51,16 @@ public partial class ExportView : UserControl
         {
             if (WordRadio.IsChecked == true)
             {
-                DocxExporter.Save(dialog.FileName, _meeting, _items, duration);
+                DocxExporter.Save(dialog.FileName, _meeting, _items, duration, _transcript);
             }
             else if (TextRadio.IsChecked == true)
             {
-                var text = PlainTextExporter.Build(_meeting, _items, duration);
+                var text = PlainTextExporter.Build(_meeting, _items, duration, _transcript);
                 File.WriteAllText(dialog.FileName, text);
             }
             else
             {
-                var md = MarkdownExporter.Build(_meeting, _items, duration);
+                var md = MarkdownExporter.Build(_meeting, _items, duration, _transcript);
                 File.WriteAllText(dialog.FileName, md);
             }
         }

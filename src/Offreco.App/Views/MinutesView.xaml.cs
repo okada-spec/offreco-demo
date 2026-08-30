@@ -223,49 +223,18 @@ public partial class MinutesView : UserControl
 
     // ------------------------------------------------------------ 文字起こしの束ね（docs/04 の8.5）
 
-    private static List<TranscriptRow> BuildTranscriptRows(IReadOnlyList<TranscriptSegment> segments)
-    {
-        // 無音の長さで束ねる。閾値は未確定（T-22）であり、ここでは1.5秒を暫定値として用いる。
-        //
-        // **無音ギャップだけでは足りない。** 実測で判明した問題：合成音声のように文間の無音が
-        // 短い（または無い）音源では、ギャップが一度も閾値を超えず、10分・81セグメントが
-        // 単一の塊になった。F-18 は「1セグメントごとの羅列にしない」ことを求めるが、
-        // その逆（すべてを1つにする）も同じく読めない。
-        //
-        // **上限（時間・文字数）による強制分割を併用する。** どちらの極端も避ける。
-        const double maxBucketSeconds = 20.0;
-        const int maxBucketChars = 200;
-
-        var rows = new List<TranscriptRow>();
-        if (segments.Count == 0) return rows;
-
-        var bucket = new List<TranscriptSegment> { segments[0] };
-        for (int i = 1; i < segments.Count; i++)
+    // **束ねロジックは Offreco.Core.Meetings.TranscriptBundle を使う（画面・書き出し共有、T-22）。**
+    // 以前はここに独自実装を持っていたが、書き出し（Export）にも文字起こしを含めることに
+    // なったため（2026-08-30）、共有化した。
+    private static List<TranscriptRow> BuildTranscriptRows(IReadOnlyList<TranscriptSegment> segments) =>
+        TranscriptBundle.Build(segments).Select(r => new TranscriptRow
         {
-            var gap = segments[i].Start - segments[i - 1].End;
-            var bucketSpan = (segments[i].Start - bucket[0].Start).TotalSeconds;
-            var bucketChars = bucket.Sum(s => s.Text.Length);
-
-            if (gap.TotalSeconds > 1.5 || bucketSpan > maxBucketSeconds || bucketChars > maxBucketChars)
-            {
-                rows.Add(Combine(bucket));
-                bucket = [];
-            }
-            bucket.Add(segments[i]);
-        }
-        if (bucket.Count > 0) rows.Add(Combine(bucket));
-        return rows;
-    }
-
-    private static TranscriptRow Combine(List<TranscriptSegment> bucket) => new()
-    {
-        FirstSegmentId = bucket[0].Id,
-        LastSegmentId = bucket[^1].Id,
-        Start = bucket[0].Start,
-        Text = string.Join(" ", bucket.Select(s => s.Text)),
-        // 束ねた区間のいずれか1件でも低信頼なら、行全体に注意を促す（T-33、04の8.5a）。
-        IsLowConfidence = bucket.Any(s => s.IsLowConfidence)
-    };
+            FirstSegmentId = r.FirstSegmentId,
+            LastSegmentId = r.LastSegmentId,
+            Start = r.Start,
+            Text = r.Text,
+            IsLowConfidence = r.IsLowConfidence
+        }).ToList();
 
     private static string FormatTime(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");

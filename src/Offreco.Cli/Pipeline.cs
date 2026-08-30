@@ -93,8 +93,8 @@ internal static class PipelineCommand
         store.Save(meeting);
         store.CleanIntermediate(meeting);
 
-        // --- 書き出し
-        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(audioSeconds));
+        // --- 書き出し（文字起こし全文を付録として含める。T-33、2026-08-30）
+        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(audioSeconds), segments);
         var outPath = Path.Combine(meeting.Folder, "minutes.md");
         await File.WriteAllTextAsync(outPath, md);
 
@@ -147,7 +147,7 @@ internal static class PipelineCommand
         meeting.ModelRef = generator.ModelRef;
         store.Save(meeting);
 
-        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(meeting.DurationSeconds));
+        var md = MarkdownExporter.Build(meeting, items, TimeSpan.FromSeconds(meeting.DurationSeconds), segments);
         var outPath = Path.Combine(meeting.Folder, "minutes.md");
         await File.WriteAllTextAsync(outPath, md);
 
@@ -171,6 +171,9 @@ internal static class PipelineCommand
         var items = store.LoadMinutes(meeting);
         if (items.Count == 0) { Console.Error.WriteLine("議事録が保存されていない。"); return Task.FromResult(1); }
 
+        // **文字起こし全文を付録として書き出す**（T-33、利用者フィードバックにより2026-08-30追加）。
+        var transcript = store.LoadTranscript(meeting);
+
         var duration = TimeSpan.FromSeconds(meeting.DurationSeconds);
         outPath = Path.GetFullPath(outPath);
 
@@ -178,15 +181,15 @@ internal static class PipelineCommand
         {
             case "md":
             case "markdown":
-                File.WriteAllText(outPath, MarkdownExporter.Build(meeting, items, duration));
+                File.WriteAllText(outPath, MarkdownExporter.Build(meeting, items, duration, transcript));
                 break;
             case "txt":
             case "text":
-                File.WriteAllText(outPath, PlainTextExporter.Build(meeting, items, duration));
+                File.WriteAllText(outPath, PlainTextExporter.Build(meeting, items, duration, transcript));
                 break;
             case "docx":
             case "word":
-                DocxExporter.Save(outPath, meeting, items, duration);
+                DocxExporter.Save(outPath, meeting, items, duration, transcript);
                 break;
             default:
                 Console.Error.WriteLine($"未対応の形式: {format}（md / txt / docx のいずれかを指定すること）");
