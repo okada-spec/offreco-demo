@@ -1,0 +1,162 @@
+<UserControl x:Class="Offreco.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Yu Gothic UI" Background="{DynamicResource PaperBrush}">
+
+    <UserControl.Resources>
+        <Style x:Key="ActionCardStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource PaperRaiseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush2}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="20">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="LedgerCellStyle" TargetType="Border">
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush2}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="ダッシュボード" FontFamily="Yu Mincho" FontSize="24" FontWeight="Bold"
+                       Foreground="{DynamicResource InkBrush}"/>
+            <TextBlock x:Name="SubtitleText" FontSize="12.5" Foreground="{DynamicResource InkSoftBrush}" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- クイックアクション：直接録音・取り込み -->
+        <Grid Grid.Row="1" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" x:Name="RecordCard" Style="{StaticResource ActionCardStyle}" Click="RecordCard_Click">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="21"
+                            Background="{DynamicResource BrickSoftBrush}" Margin="0,0,14,0">
+                        <TextBlock Text="●" FontSize="15" Foreground="{DynamicResource BrickBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="録音を開始" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
+                        <TextBlock Text="マイクからその場で録音し、会議として保存します" FontSize="11.5"
+                                   Foreground="{DynamicResource InkSoftBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+
+            <Button Grid.Column="2" x:Name="ImportCard" Style="{StaticResource ActionCardStyle}" Click="ImportCard_Click">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="21"
+                            Background="{DynamicResource IndigoSoftBrush}" Margin="0,0,14,0">
+                        <TextBlock Text="⇩" FontSize="16" Foreground="{DynamicResource IndigoBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="音声を取り込む" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
+                        <TextBlock Text="wav / mp3 / m4a / mp4 のファイルから会議を作成します" FontSize="11.5"
+                                   Foreground="{DynamicResource InkSoftBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </Grid>
+
+        <!-- 件数レジャー -->
+        <Border Grid.Row="2" Background="{DynamicResource PaperRaiseBrush}" BorderBrush="{DynamicResource BorderBrush2}"
+                BorderThickness="1" CornerRadius="10" Margin="0,0,0,20">
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource LedgerCellStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="TotalCountText" FontFamily="Consolas" FontSize="22" Foreground="{DynamicResource InkBrush}"/>
+                        <TextBlock Text="総会議数" FontSize="11.5" Foreground="{DynamicResource InkSoftBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource LedgerCellStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="BusyCountText" FontFamily="Consolas" FontSize="22" Foreground="{DynamicResource InkBrush}"/>
+                        <TextBlock Text="処理中" FontSize="11.5" Foreground="{DynamicResource InkSoftBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource LedgerCellStyle}" BorderThickness="0">
+                    <StackPanel>
+                        <TextBlock x:Name="WarnCountText" FontFamily="Consolas" FontSize="22" Foreground="{DynamicResource OchreBrush}"/>
+                        <TextBlock FontSize="11.5" Foreground="{DynamicResource InkSoftBrush}" Margin="0,4,0,0">
+                            <Run Text="⚠" Foreground="{DynamicResource OchreBrush}"/>
+                            <Run Text=" 要確認（直近の会議）"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <DockPanel Grid.Row="3" Margin="0,0,0,10">
+            <TextBlock Text="最近の会議" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
+            <TextBlock Text="すべて見る →" DockPanel.Dock="Right" Foreground="{DynamicResource IndigoBrush}"
+                       FontSize="12.5" Cursor="Hand" MouseLeftButtonUp="ShowAll_Click"/>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock x:Name="EmptyText" Foreground="{DynamicResource InkSoftBrush}" FontSize="13.5"
+                           TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0"/>
+                <ItemsControl x:Name="RecentList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource PaperRaiseBrush}" BorderBrush="{DynamicResource BorderBrush2}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,6"
+                                    Cursor="Hand" Tag="{Binding}" MouseLeftButtonUp="Row_Click">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium"
+                                                   Foreground="{DynamicResource InkBrush}"/>
+                                        <TextBlock Text="{Binding MetaDisplay}" FontSize="11.5"
+                                                   Foreground="{DynamicResource InkFaintBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{Binding ChipBackground}" CornerRadius="100"
+                                            Padding="10,3" Margin="10,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ChipText}" FontSize="11" FontWeight="Medium"
+                                                   Foreground="{Binding ChipForeground}"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="2" Text="開く →" FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource IndigoBrush}"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -22,6 +22,12 @@ public partial class MinutesView : UserControl
     private readonly TimeSpan _duration;
     private readonly float[]? _waveform;
 
+    // **根拠時刻からの音声再生**（UX改善、2026-09-01）。原本の録音で文字起こしの
+    // 真偽を確認できるようにする。「▶」は以前、文字起こし欄へスクロールするだけで
+    // 実際には再生していなかった（利用者からの指摘により発見）。
+    private readonly AudioPlaybackService _audio = new();
+    private Button? _playingButton;
+
     public MinutesView(IShell shell, Meeting meeting, IReadOnlyList<MinutesItem> items)
     {
         InitializeComponent();
@@ -49,6 +55,15 @@ public partial class MinutesView : UserControl
         Refresh();
 
         Loaded += (_, _) => DrawWaveform();
+        Unloaded += (_, _) => _audio.Dispose();
+
+        // 再生が終端に達したら、ボタンの見た目（▶）を戻す。
+        // NAudio のコールバックは UI スレッドとは限らないため Dispatcher で戻す。
+        _audio.Stopped += () => Dispatcher.Invoke(() =>
+        {
+            if (_playingButton is not null) _playingButton.Content = "▶";
+            _playingButton = null;
+        });
     }
 
     // ------------------------------------------------------------ 議事録一覧・検索（F-15・F-17）
@@ -94,9 +109,51 @@ public partial class MinutesView : UserControl
         if (((FrameworkElement)sender).Tag is MinutesRow row) row.Edited = true;
     }
 
-    private void Jump_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// 「▶」ボタン。文字起こし欄の該当行へ移動しつつ、根拠時刻から録音を再生する。
+    /// 同じ項目をもう一度押すと停止する（UX改善、2026-09-01）。
+    /// </summary>
+    private void Play_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).Tag is MinutesRow row) JumpToRow(row);
+        var button = (Button)sender;
+        if (button.Tag is not MinutesRow row) return;
+
+        JumpToRow(row);
+
+        if (ReferenceEquals(_playingButton, button))
+        {
+            StopPlayback();
+            return;
+        }
+
+        StopPlayback();
+
+        // **`recording.wav` 固定では見つからない場合がある。** 外部ファイルの取り込みは
+        // 原本の拡張子のまま保存するため（docs/03 の F-7）、`FindRecordingPath` で探す。
+        var path = AppServices.Store.FindRecordingPath(_meeting);
+        if (path is null)
+        {
+            MessageBox.Show("録音原本が見つかりません。", "オフレコ", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            _audio.Play(path, row.EvidenceAt);
+            _playingButton = button;
+            button.Content = "■";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"再生できませんでした: {ex.Message}", "オフレコ", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void StopPlayback()
+    {
+        _audio.Stop();
+        if (_playingButton is not null) _playingButton.Content = "▶";
+        _playingButton = null;
     }
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)

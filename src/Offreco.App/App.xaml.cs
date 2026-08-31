@@ -7,6 +7,9 @@ public partial class App : Application
 {
     public App()
     {
+        // **Windowsのシステムテーマ（ライト/ダーク）に自動追従する**（UX改善、2026-09-01）。
+        ThemeService.ApplyAndWatch();
+
         DispatcherUnhandledException += (_, e) =>
         {
             // 起動時や画面遷移時の例外で、確認なくクラッシュさせない（検証用の簡易ログ）。

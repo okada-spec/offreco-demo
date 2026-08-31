@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        ライトテーマ（UX改善、2026-09-01）。
+        和紙・墨・藍色を基調にした配色。Windows のシステムテーマ（ライト/ダーク）に
+        `ThemeService` が自動追従し、こちらか Dark.xaml のどちらかを適用する。
+        キー名は Dark.xaml と完全に一致させること（DynamicResource の差し替え先）。
+    -->
+
+    <SolidColorBrush x:Key="PaperBrush" Color="#F1F2EE"/>
+    <SolidColorBrush x:Key="PaperRaiseBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#1E2320"/>
+    <SolidColorBrush x:Key="InkSoftBrush" Color="#5B615C"/>
+    <SolidColorBrush x:Key="InkFaintBrush" Color="#8A8F89"/>
+    <SolidColorBrush x:Key="BorderBrush2" Color="#DCDED7"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#C7CABF"/>
+
+    <SolidColorBrush x:Key="IndigoBrush" Color="#1F3F63"/>
+    <SolidColorBrush x:Key="IndigoSoftBrush" Color="#E7EDF3"/>
+
+    <SolidColorBrush x:Key="OchreBrush" Color="#A9772F"/>
+    <SolidColorBrush x:Key="OchreSoftBrush" Color="#F5EBDA"/>
+    <SolidColorBrush x:Key="SageBrush" Color="#4C6B4F"/>
+    <SolidColorBrush x:Key="SageSoftBrush" Color="#E7EEE4"/>
+    <SolidColorBrush x:Key="BrickBrush" Color="#9B4034"/>
+    <SolidColorBrush x:Key="BrickSoftBrush" Color="#F3E4E1"/>
+
+</ResourceDictionary>

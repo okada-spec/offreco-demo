@@ -28,6 +28,24 @@ public sealed class MeetingStore
     public string MeetingFolder(Meeting m) => Path.Combine(Root, m.Id);
     public string RecordingPath(Meeting m) => Path.Combine(MeetingFolder(m), "recording.wav");
     public string PreparedPath(Meeting m) => Path.Combine(MeetingFolder(m), "prepared.wav");
+
+    /// <summary>
+    /// 実際に存在する録音原本を探す（UX改善、2026-09-01。音声再生機能の追加で発見）。
+    ///
+    /// **`RecordingPath` は `recording.wav` 固定だが、外部ファイルの取り込みでは
+    /// 原本の拡張子のまま保存する**（`CaptureView.ImportButton_Click`、docs/03 の F-7。
+    /// 原本を変換せず保持するため）。そのため mp3/m4a/mp4 で取り込んだ会議では
+    /// `recording.wav` が存在せず、固定パスに依存する呼び出し元（音声再生）が
+    /// ファイルを見つけられなかった。
+    /// </summary>
+    public string? FindRecordingPath(Meeting m)
+    {
+        var wav = RecordingPath(m);
+        if (File.Exists(wav)) return wav;
+
+        return Directory.EnumerateFiles(MeetingFolder(m), "recording.*").FirstOrDefault();
+    }
+
     public string TranscriptPath(Meeting m) => Path.Combine(MeetingFolder(m), "transcript.json");
     public string MinutesPath(Meeting m) => Path.Combine(MeetingFolder(m), "minutes.json");
     public string WaveformPath(Meeting m) => Path.Combine(MeetingFolder(m), "waveform.json");

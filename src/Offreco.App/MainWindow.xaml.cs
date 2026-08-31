@@ -30,7 +30,8 @@ public partial class MainWindow : Window, IShell
 
         bool ready = mem.Ok && tools is not null && reachable && models.Contains(AppServices.ModelName);
 
-        if (ready) Navigate(new MeetingListView(this), "会議一覧", resetHistory: true);
+        // **ダッシュボードを最初の画面にする**（UX改善、2026-09-01）。詳しい一覧はここから遷移する。
+        if (ready) Navigate(new DashboardView(this), "ダッシュボード", resetHistory: true);
         else Navigate(new SetupView(this), "セットアップ", resetHistory: true);
     }
 

@@ -1,0 +1,26 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        ダークテーマ（UX改善、2026-09-01）。Light.xaml とキー名を完全に一致させること。
+    -->
+
+    <SolidColorBrush x:Key="PaperBrush" Color="#14171A"/>
+    <SolidColorBrush x:Key="PaperRaiseBrush" Color="#1B1F1F"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#ECEAE3"/>
+    <SolidColorBrush x:Key="InkSoftBrush" Color="#A9AEA6"/>
+    <SolidColorBrush x:Key="InkFaintBrush" Color="#767C74"/>
+    <SolidColorBrush x:Key="BorderBrush2" Color="#2B302C"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#3A4039"/>
+
+    <SolidColorBrush x:Key="IndigoBrush" Color="#6E96C0"/>
+    <SolidColorBrush x:Key="IndigoSoftBrush" Color="#202B37"/>
+
+    <SolidColorBrush x:Key="OchreBrush" Color="#D9A85C"/>
+    <SolidColorBrush x:Key="OchreSoftBrush" Color="#332A1B"/>
+    <SolidColorBrush x:Key="SageBrush" Color="#8FB08F"/>
+    <SolidColorBrush x:Key="SageSoftBrush" Color="#1F2A20"/>
+    <SolidColorBrush x:Key="BrickBrush" Color="#D3897C"/>
+    <SolidColorBrush x:Key="BrickSoftBrush" Color="#33201D"/>
+
+</ResourceDictionary>
