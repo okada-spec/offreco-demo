@@ -14,6 +14,9 @@ obj/
 *.wav
 !samples/*.wav
 
+# textlint（文書校正ツール。Node 依存物はコミットしない）
+/node_modules/
+
 # 会議データ（利用者のもの。リポジトリの外に置く）。
 # **リポジトリ直下のみを対象とする。** 非アンカーの `meetings/` は、Windows のパス
 # 大小無視により `src/Offreco.Core/Meetings/`（ドメインコードそのもの）にも一致し、

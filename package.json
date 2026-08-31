@@ -1,0 +1,32 @@
+{
+  "name": "offreco-docs-lint",
+  "version": "1.0.0",
+  "description": "textlint setup for Offreco Japanese documentation",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "lint:text": "textlint \"docs/**/*.md\" \"*.md\"",
+    "lint:text:fix": "textlint --fix \"docs/**/*.md\" \"*.md\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/okadareiya-spec/offreco-demo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/okadareiya-spec/offreco-demo/issues"
+  },
+  "homepage": "https://github.com/okadareiya-spec/offreco-demo#readme",
+  "private": true,
+  "devDependencies": {
+    "textlint": "^15.8.0",
+    "textlint-filter-rule-comments": "^1.3.0",
+    "textlint-rule-preset-ja-spacing": "^3.0.3",
+    "textlint-rule-preset-ja-technical-writing": "^12.0.2",
+    "textlint-rule-preset-jtf-style": "^3.0.3"
+  }
+}
