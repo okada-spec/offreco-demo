@@ -22,3 +22,8 @@ obj/
 # 大小無視により `src/Offreco.Core/Meetings/`（ドメインコードそのもの）にも一致し、
 # 中核クラス一式が一度もコミットされない事故を起こした（2026-08-26 に発見）。
 /meetings/
+
+# 実験用の生データ（実会議の文字起こし全文を含む。機密）。
+# 結論・手法は experiments/quality-pipeline/README.md に記録し、コミットする。
+/experiments/quality-pipeline/transcript-*.txt
+/experiments/quality-pipeline/transcript-*.md
