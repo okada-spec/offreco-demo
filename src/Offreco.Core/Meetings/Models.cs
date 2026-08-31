@@ -39,7 +39,9 @@ public sealed record TranscriptSegment(
     /// **両方のいずれかに該当すれば低信頼とする。**
     /// </summary>
     public bool IsLowConfidence =>
-        RepeatCollapsed || (!double.IsNaN(AvgLogProb) && AvgLogProb <= LowConfidenceThreshold);
+        RepeatCollapsed
+        || (!double.IsNaN(AvgLogProb) && AvgLogProb <= LowConfidenceThreshold)
+        || IsImplausiblyDense;
 
     /// <summary>
     /// **実測による暫定値（T-33、2026-08-27〜28）。** 実会議の録音で、崩れた区間は
@@ -47,6 +49,34 @@ public sealed record TranscriptSegment(
     /// 安全側に-1.0で線を引く。**件数が少なく、確定した閾値ではない。**
     /// </summary>
     public const double LowConfidenceThreshold = -1.0;
+
+    /// <summary>
+    /// 文字密度（文字数÷秒数）が、人間の発話として物理的にありえない水準か
+    /// （T-33、2026-08-31、Qiitaのコミュニティ知見を踏まえた検証で発見）。
+    ///
+    /// **`RepeatCollapsed` は連続する複数セグメントの反復しか検出できない。**
+    /// 暴走ループの中には、1セグメント単体に大量の文字が極端に短い時間へ
+    /// 押し込まれる異常（例：0.1秒に約90文字＝約900文字/秒）があり、これは
+    /// 連続一致を前提とした畳み込みでは捉えられない。**確信度も効かないことが
+    /// 実測済み**（自己強化的な暴走はむしろ高確信度になる）ため、3つ目の独立した
+    /// 軸として文字密度を見る。
+    /// </summary>
+    private bool IsImplausiblyDense
+    {
+        get
+        {
+            var seconds = (End - Start).TotalSeconds;
+            return seconds > 0 && Text.Length / seconds > MaxPlausibleCharsPerSecond;
+        }
+    }
+
+    /// <summary>
+    /// **実測による閾値（T-33、2026-08-31）。** 実会議の録音（271セグメント）で、
+    /// 正常な区間の文字密度は最大でも約15.3文字/秒だった（中央値4.0、p99で11.7）。
+    /// 安全マージンを見て20文字/秒とする。暴走ループの実例（約900文字/秒）はこの
+    /// 45倍であり、判別に十分な余裕がある。
+    /// </summary>
+    public const double MaxPlausibleCharsPerSecond = 20.0;
 }
 
 /// <summary>
